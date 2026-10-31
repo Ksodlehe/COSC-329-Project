@@ -1,0 +1,7 @@
+# .gitignore
+.env
+temp/*
+*/__pycache__/*
+__pycache__/*
+data/raw/*
+data/bloom/*
