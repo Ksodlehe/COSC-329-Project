@@ -1,7 +1,8 @@
 # .gitignore
 .env
+.venv/
+**/*.egg-info/*
 temp/*
-*/__pycache__/*
-__pycache__/*
+**/__pycache__/*
 data/raw/*
 data/bloom/*

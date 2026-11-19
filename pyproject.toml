@@ -1,0 +1,17 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "jcampen-stack-exchange-qa"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+    "requests",
+    "networkx",
+    "nltk",
+    "scipy",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/main", "src/run"]

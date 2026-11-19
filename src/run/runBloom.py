@@ -1,7 +1,7 @@
-from main import bloom as bloom
+import src.main.bloom as bloom
 import pandas as pd
 
-fileName = "test"
+fileName = "test2"
 outAppend = ""
 
 bl = bloom.BloomTaxonomy(

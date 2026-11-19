@@ -1,9 +1,9 @@
 import os
-from main import stackExchange as SE
+import main.stackExchange as SE
 
 API_KEY = os.getenv("SE_API_KEY")
 
-fileName = "test"
+fileName = "test2"
 
 pse = SE.ParseSE(
     API_KEY, 
