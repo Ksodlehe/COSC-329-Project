@@ -3,15 +3,15 @@ import main.stackExchange as SE
 
 API_KEY = os.getenv("SE_API_KEY")
 
-fileName = "test2"
+fileName = "python_10k"
 
 pse = SE.ParseSE(
     API_KEY, 
     tag="python", 
-    max_questions=1000, 
+    max_questions=10_000, 
     start_page=1, 
-    print_freq=1000, 
-    save_freq=50
+    print_freq=1_000, 
+    save_freq=5_000
 )
 
 questions, answers = pse.fetchPosts()

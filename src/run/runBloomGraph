@@ -1,0 +1,24 @@
+from main.bloomGraph import BloomGraph as bg
+
+files = [
+    ("python_1k",   "1_000"),
+    ("python_10k",  "10_000"),
+    ("python_100k", "100_000"),
+    ("python_1m",   "1_000_000"),
+]
+
+for name,numQ in files:
+    bg.pie(
+        f"outputs/bloom_stats/{name}.csv",
+        f"outputs/images/stats_graph/{name}.png",
+        f"Bloom Level Distribution for the top {numQ} #python Questions",
+        show=False
+    )
+
+bg.trend(
+    "outputs/bloom_stats",
+    files,
+    "outputs/images/stats_graph/trendline.png",
+    "Bloom Level Distribution Among the top N #python Questions",
+    False
+)

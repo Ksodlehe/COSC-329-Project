@@ -4,8 +4,17 @@ import pandas as pd
 
 class GraphMetrics:
     """ 
-    in_degree   : share of the other users who answered this user.
-    out_degree  : share of the other users this user answered.
+    --- BLOOM SPECIFIC STATISTICS ---\n
+    These are just the basic statistics that change with bloom specification\n
+    asked       : how many question this user asked of the specified bloom level
+    answered    : how many questions this user answered of the specified bloom level
+    activity    : asked + answered
+    --- GRAPH SPECIFIC STATISTICS ---\n
+    These values depend on who is in the current graph. Ie centrality only accounts for users in the graph.\n
+    in_weight   : number of questions (in this graph) that this user has asked
+    out_weight  : number of answers (in this graph) this user has given
+    in_degree   : share of the other users (in this graph) who answered this user.
+    out_degree  : share of the other users (in this graph) this user answered.
     hub         : HITS hub score. High = answers users that the best hubs also answer.
     authority   : HITS authority score. High = answered by the best hubs.
     """

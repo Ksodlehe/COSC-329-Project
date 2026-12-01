@@ -1,3 +1,4 @@
+import os
 import re
 import pandas as pd
 import json
@@ -102,7 +103,13 @@ class BloomTaxonomy:
         winner = [lvl for lvl in self.LEVELS if round(totalScore[lvl.name], 6) == best][-1]
         return winner
 
+    def __makeDir(self, path):
+        saveDir = os.path.dirname(os.path.abspath(path))
+        if not os.path.exists(saveDir):
+            os.makedirs(saveDir)
+
     def labelQuestions(self, q_path="csv/questions.csv", out_path="csv/bloom_questions.csv", chunkSize=50_000, keepText=False, stats_path="bloom_data.csv"):
+        self.__makeDir(out_path)    
         names = [level.name for level in self.LEVELS]
         counts = Counter()
         total = 0
@@ -130,6 +137,7 @@ class BloomTaxonomy:
 
         counts = chunk["bloom_level"].value_counts().reindex([l.name for l in self.LEVELS], fill_value=0)
 
+        self.__makeDir(stats_path)
         pd.DataFrame({"levels": names,"questions": counts, "share": (counts / len(chunk)).round(3)}).to_csv(stats_path, mode="w", index=False)
         print(f"saved {total} rows to {out_path}")
         return chunk

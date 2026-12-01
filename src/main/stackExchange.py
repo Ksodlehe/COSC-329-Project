@@ -218,6 +218,11 @@ class CSV:
     
     def __writeCsv(self, path, rows, fieldnames):
         bad = [(i, r) for i, r in enumerate(rows) if not isinstance(r, dict)]
+        
+        saveDir = os.path.dirname(os.path.abspath(path))
+        if not os.path.exists(saveDir):
+            os.makedirs(saveDir)
+
         with open(path, "w", newline="", encoding="utf-8") as f:
             writer = csv.DictWriter(f, fieldnames=fieldnames, extrasaction="ignore")
             writer.writeheader()

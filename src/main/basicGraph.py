@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
-from matplotlib.patches import FancyArrowPatch
+from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
 from matplotlib.colors import Normalize, to_rgba
 from main.userNode import UserNode 
 from main.graphMetrics import GraphMetrics
@@ -24,12 +24,13 @@ class BasicGraph:
 
     ALL = "all"
     BLOOM_ARROWS = {
-        "Remembering":   ("-|>", "solid"),                                              # Filled head, solid
-        "Understanding": ("-|>", (0, (4, 2.5))),                                        # Filled head, long dashes
-        "Applying":      ("->", "solid"),                                               # Open V head
-        "Analyzing":     ("-[,widthB=1.2", "solid"),                                    # Flat bracket head
-        "Evaluating":    ("-|>,head_length=1.0,head_width=0.25", (0, (5, 2, 1, 2))),    # Long dash-dot
-        "Creating":      ("-|>,head_length=0.4,head_width=0.6", (0, (1, 3))),           # Sparse dots
+        # level:        (arrow head,                                   line style)
+        "Remembering":   ("-|>", "solid"),                                              # solid
+        "Understanding": ("-|>", (0, (6, 3))),                                          # long dashes
+        "Applying":      ("-|>", (0, (2, 1.5))),                                         # short dashes
+        "Analyzing":     ("-|>,widthB=1.2", (0, (6, 2, 1, 2, 1, 2))),                    # dash-dot-dot
+        "Evaluating":    ("-|>,head_length=1.0,head_width=0.25", (0, (5, 2, 1, 2))),    # dash-dot
+        "Creating":      ("-|>,head_length=0.4,head_width=0.6", (0, (1, 3))),           # dots
     }
     DEFAULT_ARROW = ("-|>", "solid")
 
@@ -47,30 +48,33 @@ class BasicGraph:
         self.n_users = nodes            # Different than nodes. This is how many users are acutally USED in the final drawing.  
         self.n_links = edges            # Different than edges. This is how many links are actually USED in the final drawing.
         self.bloom_level = bloom_level
-        
+        self.mode = self.__getMode(bloom_level)
+
+    def __getMode(self, bloom_level):
         if bloom_level is None:
-            self.mode = "none"
+            mode = "none"
         elif str(bloom_level).lower() == self.ALL:
-            self.mode = "all"
+            mode = "all"
         elif bloom_level in self.BLOOM_ARROWS:
-            self.mode = "one"
+            mode = "one"
         else:
             raise ValueError(f"bloom_level must be None, 'all', or one of {list(self.BLOOM_ARROWS)}")
+        return mode
 
+    def getTitle(self, titlepars):
+        main = f"Results from the top {titlepars[0]} most popular #{titlepars[1]} questions."
+        sub = f"top {self.H.number_of_nodes()} users, {self.H.number_of_edges()} strongest links"
+        if self.mode == "all":
+            sub += f" ({len(self.__edge_items(self.H))} Arrows)"
+        return main,sub
+                    
+    # --------------- analysis ---------------
+    def load(self):
         self.G = nx.DiGraph()            # every user in the data
         self.users = {}                  # user id -> UserNode
         self.H = None                    # the selected subgraph that gets drawn
         self.metrics = None              # the graph metrics
 
-    def getTitle(self, titlepars):
-        main = f"Who answer whom: Results from the top {titlepars[0]} most popular #{titlepars[1]} questions."
-        sub = f"top {self.H.number_of_nodes()} users, {self.H.number_of_edges()} strongest links"
-        if self.mode == "all":
-            sub += f" ({len(self.__edge_items(self.H))} Arrows)"
-        return f"{main}\n({sub})"
-                    
-    # --------------- analysis ---------------
-    def load(self):
         q = pd.read_csv(self.q_path).dropna(subset=["asker_id"])
         a = pd.read_csv(self.a_path).dropna(subset=["answerer_id", "asker_id"])
         q = q.astype({"asker_id": int})
@@ -281,7 +285,7 @@ class BasicGraph:
         with plt.rc_context({"lines.scale_dashes": True}):
             for (rad, b), edges in groups.items():
                 t = [self.norm(w) for _, _, w in edges]
-                style = self.BLOOM_ARROWS.get(b, self.DEFAULT_ARROW)
+                style = self.BLOOM_ARROWS.get(b, self.DEFAULT_ARROW) if self.mode == "all" else self.DEFAULT_ARROW
                 self.__drawArrow(H, ax, edges, rad, t, order, pos, color, size, sizes, style)
 
         # ----- STACK ARROWS ----- 
@@ -304,37 +308,71 @@ class BasicGraph:
         )
         return nodes
 
-    def __drawLabels(self, H, ax,  order, pos):
+    def __drawLabels(self, H, ax, order, pos):
         # --- Parameters ---
         labelSpacing = 1.12
-        fontSize = 10
-        # ------------------
-        
-        for side, align in (([n for n in order if pos[n][0] >= 0], "left"), 
-                            ([n for n in order if pos[n][0] < 0], "right")):
-            nx.draw_networkx_labels(
-                H, 
-                {n: labelSpacing * pos[n] for n in side},
-                ax=ax,
-                labels={n: H.nodes[n]["label"] for n in side},
-                font_size=fontSize, 
-                horizontalalignment=align
-            )
-        return
-   
-    def __drawLegends(self, ax):
-        # --- Parameters ---
-        labelSpacing = 1.12
-        fontSize = 10
+        fontSize = 12
         # ------------------
 
+        texts = {}
+        for side, align in (([n for n in order if pos[n][0] >= 0], "left"),
+                            ([n for n in order if pos[n][0] < 0], "right")):
+            if side:
+                texts.update(nx.draw_networkx_labels(
+                    H,
+                    {n: labelSpacing * pos[n] for n in side},
+                    ax=ax,
+                    labels={n: H.nodes[n]["label"] for n in side},
+                    font_size=fontSize,
+                    horizontalalignment=align,
+                ))
+        return texts
+   
+    def __drawLegends(self, lax):
+        # --- Parameters ---
+        fontSize = 10
+        titleFontSize = 12
+        rowSpacing = 0.5        # gap between the rows of one legend (in font heights)
+        legendGap = 0.125        # gap between two legends (inches)
+        boxPad = 0.125          # space between the border and the legends inside it (inches)
+        boxRound = 0.12         # how rounded the corners of the border are (inches). 0 = square corners
+        boxColor = "0.25"       # border colour
+        boxWidth = 1.2          # border line width (points)
+        maxNumEdges = 5
+        maxNumNodes = 5
+        # ------------------
+        fig = lax.figure
+        figW, figH = fig.get_size_inches()
+
+        # Every legend is created first, then measured, and then moved into a stack inside the border.
+        # Their positions are in inches from the bottom left corner of the figure.
+        legends = []
+        def add(handles, title, **kwargs):
+            leg = lax.legend(
+                    handles=handles,
+                    title=title,
+                    title_fontsize=titleFontSize,
+                    loc="upper left",
+                    bbox_to_anchor=(0, 0),
+                    bbox_transform=fig.dpi_scale_trans,
+                    borderaxespad=0,
+                    borderpad=0,
+                    frameon=False,
+                    fontsize=fontSize,
+                    alignment="left",
+                    **kwargs
+                )
+            lax.add_artist(leg)     # legend() replaces the previous legend, so keep this one as a plain artist
+            lax.legend_ = None      # ...and don't let it be drawn a second time as the axes' own legend
+            legends.append(leg)
+
         # ----- NODE SIZE -----
-        # Represents user activity
+        #   Represents user activity
         amin, amax = self.act_range
         lo_s, hi_s = self.size_range
         span = (amax - amin) or 1
         # Values chosen so the *marker sizes* are evenly spaced (the size scale is a sqrt).
-        fracs = np.linspace(0, 1, 5)
+        fracs = np.linspace(0, 1, maxNumNodes)
         acts = np.unique(np.round(amin + span * fracs ** 2).astype(int))
         node_handles = [
             Line2D(
@@ -350,24 +388,19 @@ class BasicGraph:
             )
             for a in acts]
         max_marker = np.sqrt(hi_s)
-        leg = ax.legend(
-                handles=node_handles, 
-                title="Activity: q + a (node size)",
-                loc="lower right", 
-                frameon=False,
-                fontsize=fontSize,
-                handlelength=max_marker / fontSize + 0.3,
-                handletextpad=0.8,
-                handleheight=max_marker / fontSize + 0.5,
-                labelspacing=labelSpacing, 
-                borderpad=1.2
-            )
-        ax.add_artist(leg)
+        add(
+            node_handles,
+            "Activity: q + a\n(node size)",
+            handlelength=max_marker / fontSize + 0.3,
+            handleheight=max_marker / fontSize + 0.2,
+            handletextpad=0.8,
+            labelspacing=rowSpacing
+        )
 
         # ----- EDGE WIDTH -----
-        # Number of questions answered
+        #   Number of questions answered
         lo, hi = self.weight_range
-        ws = np.unique(np.round(np.geomspace(lo, hi, 4)).astype(int))
+        ws = np.unique(np.round(np.geomspace(lo, hi, maxNumEdges)).astype(int))
         edge_handles = [
             Line2D(
                 [0],
@@ -379,19 +412,15 @@ class BasicGraph:
                 label=str(w)
             )
             for w in ws]
-        leg = ax.legend(
-                handles=edge_handles, 
-                title="Answers between users (arrow width)",
-                loc="upper right",
-                frameon=False, 
-                fontsize=fontSize,
-                handlelength=3, 
-                labelspacing=labelSpacing
-            )
-        ax.add_artist(leg)
+        add(
+            edge_handles,
+            "Answers b/n users\n(arrow width)",
+            handlelength=3,
+            labelspacing=rowSpacing + 0.3
+        )
 
         # ----- BLOOM LEVEL -----
-        # Shows the line representation of each bloom level (only if 'all' is selected)
+        #   Shows the line representation of each bloom level (only if 'all' is selected)
         if self.mode == "all":
             bloom_handles = [
                 Line2D(
@@ -403,26 +432,160 @@ class BasicGraph:
                     label=f"{lvl}"
                 )
                 for lvl, (ah, ls) in self.BLOOM_ARROWS.items()]
-            ax.legend(
-                   handles=bloom_handles, 
-                   title="Bloom level", 
-                   loc="lower left",
-                   fontsize=fontSize,
-                   frameon=False
-                )
-            
-    def draw(self, path="outputs/images/graph.png", show=True, title=None, titlepars=[]):
+            add(
+                bloom_handles,
+                "Bloom level",
+                handlelength=3,
+                labelspacing=rowSpacing + 0.3
+            )
+
+        # ----- BORDER + STACK -----
+        #   Measure each legend (inches). The border is sized to fit around however many legends there are, so it
+        #   shrinks when the bloom legend isn't shown. It is centred in the legend column, with the legends inside it.
+        renderer = fig.canvas.get_renderer()
+        sizes = [(bb.width / fig.dpi, bb.height / fig.dpi)
+                 for bb in (leg.get_window_extent(renderer) for leg in legends)]
+        boxW = max(w for w, h in sizes) + 2 * boxPad
+        boxH = sum(h for w, h in sizes) + legendGap * (len(sizes) - 1) + 2 * boxPad
+
+        col = lax.get_position()                                    # the legend column (figure fractions)
+        boxX = (col.x0 + col.width / 2) * figW - boxW / 2
+        boxY = (col.y0 + col.height / 2) * figH - boxH / 2
+
+        y = boxY + boxH - boxPad
+        for leg, (w, h) in zip(legends, sizes):
+            leg.set_bbox_to_anchor((boxX + boxPad, y), transform=fig.dpi_scale_trans)
+            y -= h + legendGap
+
+        border = FancyBboxPatch(
+            (boxX, boxY),
+            boxW, 
+            boxH,
+            boxstyle=f"round,pad=0,rounding_size={boxRound}",
+            transform=fig.dpi_scale_trans,
+            facecolor="none",
+            edgecolor=boxColor,
+            linewidth=boxWidth,
+            clip_on=False
+        )
+        lax.add_patch(border)
+
+    # NOTE: This method is completely AI.
+    #   The graph not being autofit / centered was pissing me off and I couldnt
+    #   figure it out, so I just used AI to do it :P.
+    def __autoFit(self, ax, pos, size, texts, ylim, pad_px=10.0, min_font=6.5):
+        fig = ax.figure
+        fig.canvas.draw()
+        renderer = fig.canvas.get_renderer()
+        ax_bb = ax.get_window_extent(renderer)
+        W_px, H_px = ax_bb.width, ax_bb.height
+        s0 = H_px / (2.0 * ylim)
+
+        W_use = max(W_px - 2.0 * pad_px, 1.0)
+        H_use = max(H_px - 2.0 * pad_px, 1.0)
+
+        def measure():
+            items = []
+            for txt in texts.values():
+                x_d, y_d = txt.get_position()
+                x_anc, y_anc = ax.transData.transform((x_d, y_d))
+                t_bb = txt.get_window_extent(renderer)
+                items.append((
+                    x_d, y_d,
+                    t_bb.x0 - x_anc, t_bb.x1 - x_anc,
+                    t_bb.y0 - y_anc, t_bb.y1 - y_anc,
+                ))
+            for n, (x_d, y_d) in pos.items():
+                r_px = (0.5 * np.sqrt(size[n]) + 1.2) * fig.dpi / 72.0
+                items.append((x_d, y_d, -r_px, r_px, -r_px, r_px))
+            return items
+
+        items = measure()
+
+        def fits_with_shift(s, pts):
+            x_span = max(s * x + dxr for x, _, _, dxr, _, _ in pts) - min(s * x + dxl for x, _, dxl, _, _, _ in pts)
+            y_span = max(s * y + dyt for _, y, _, _, _, dyt in pts) - min(s * y + dyb for _, y, _, _, dyb, _ in pts)
+            return x_span <= W_use and y_span <= H_use
+
+        # 1. Keep the circle at full size s0 by shrinking only labels that exceed horizontal room
+        if not fits_with_shift(s0, items):
+            x_all_min = min(s0 * x + dxl for x, _, dxl, _, _, _ in items)
+            x_all_max = max(s0 * x + dxr for x, _, _, dxr, _, _ in items)
+            cx_px = 0.5 * (x_all_min + x_all_max)
+
+            changed = False
+            for txt in texts.values():
+                x_d, _ = txt.get_position()
+                x_anc, _ = ax.transData.transform((x_d, 0.0))
+                t_bb = txt.get_window_extent(renderer)
+                dxl, dxr = t_bb.x0 - x_anc, t_bb.x1 - x_anc
+                x_px = s0 * x_d - cx_px
+
+                if x_px + dxr > 0.5 * W_use and dxr > 0:
+                    scale_f = max(0.5 * W_use - x_px, 1.0) / dxr
+                elif x_px + dxl < -0.5 * W_use and dxl < 0:
+                    scale_f = max(0.5 * W_use + x_px, 1.0) / (-dxl)
+                else:
+                    continue
+
+                new_fs = max(min_font, txt.get_fontsize() * scale_f)
+                if new_fs < txt.get_fontsize():
+                    txt.set_fontsize(new_fs)
+                    changed = True
+
+            if changed:
+                fig.canvas.draw()
+                renderer = fig.canvas.get_renderer()
+                items = measure()
+
+        # 2. If everything fits centered at origin, keep default limits
+        if (
+            min(s0 * x + dxl for x, _, dxl, _, _, _ in items) >= -0.5 * W_use
+            and max(s0 * x + dxr for x, _, _, dxr, _, _ in items) <= 0.5 * W_use
+            and min(s0 * y + dyb for _, y, _, _, dyb, _ in items) >= -0.5 * H_use
+            and max(s0 * y + dyt for _, y, _, _, _, dyt in items) <= 0.5 * H_use
+        ):
+            return
+
+        # 3. Shift (and only zoom out if a label still overflows at min_font)
+        if fits_with_shift(s0, items):
+            s = s0
+        else:
+            lo_s, hi_s = 1e-3, s0
+            for _ in range(30):
+                mid = 0.5 * (lo_s + hi_s)
+                if fits_with_shift(mid, items):
+                    lo_s = mid
+                else:
+                    hi_s = mid
+            s = lo_s
+
+        x_min = min(x + dxl / s for x, _, dxl, _, _, _ in items)
+        x_max = max(x + dxr / s for x, _, _, dxr, _, _ in items)
+        y_min = min(y + dyb / s for _, y, _, _, dyb, _ in items)
+        y_max = max(y + dyt / s for _, y, _, _, _, dyt in items)
+
+        cx = 0.5 * (x_min + x_max)
+        cy = 0.5 * (y_min + y_max)
+        w = W_px / (2.0 * s)
+        h = H_px / (2.0 * s)
+        ax.set_xlim(cx - w, cx + w)
+        ax.set_ylim(cy - h, cy + h)
+      
+    def draw(self, path="outputs/images/basic_graph/graph.png", show=True, title=None, titlepars=[]):
         # ---------- Parameters ----------
-        xlim = 2.85
-        ylim = 1.3
-        def LINE(lvl, ls): return Line2D(
-                    [0], 
-                    [0], 
-                    color="black", 
-                    lw=2,
-                    linestyle=ls,
-                    label=f"{lvl}"
-                    )
+        figsize = (11, 8)
+        titleFontSize = 14
+        subtitleFontSize = 14
+        legendWidth = 1.8
+        ylim = 1.2
+        padding = 17.0
+        margins = dict(
+            left=0.00, 
+            right=0.99,
+            bottom=0.00, 
+            top=0.89
+        )
         # --------------------------------
 
         H = self.H
@@ -432,43 +595,65 @@ class BasicGraph:
         if H.number_of_edges() == 0:
             raise RuntimeError("The selected users have no links between them.")
 
-        # GET ATTRIBUTES AND PARAMETERS
-        # Required parameters for drawing the nodes, arrows and labels.
-        fig, ax = plt.subplots(figsize=(14, 10.5))
+        # --- FIGURE LAYOUT
+        #   Two columns: the graph on the left and a narrow column holding all of the legends on the right.
+        #   The legend column has a fixed width, so the graph gets all of the remaining space.
+        fig = plt.figure(figsize=figsize)
+        usableWidth = figsize[0] * (margins["right"] - margins["left"])
+        gs = fig.add_gridspec(1, 2, width_ratios=[usableWidth - legendWidth, legendWidth], wspace=0, **margins)
+        ax = fig.add_subplot(gs[0])
+        lax = fig.add_subplot(gs[1])
+        lax.axis("off")
+
+        # --- GET ATTRIBUTES AND PARAMETERS
+        #   Required parameters for drawing the nodes, arrows and labels.
         (order, pos, color, rank, size, sizes) = self.__getNodeAttributes(H)
-        
-        # DRAW ARROWS
-        # Draw arrows using a shit ton of parameters.
+
+        # ----- DRAW THINGS -----
+        # --- DRAW ARROWS
+        #   Draw arrows using a shit ton of parameters.
         self.__drawArrows(H, ax, order, pos, color, rank, size, sizes)
         
-        # DRAW NODES
-        # Draws the nodes (users) in the pattern defined in layout.
+        # --- DRAW NODES
+        #   Draws the nodes (users) in the pattern defined in layout.
         self.__drawNodes(H, ax, order, pos, color, sizes)
  
-        # DRAW NODE LABELS
-        # Draws the labels (user names) in the pattern defined in layout. 
-        self.__drawLabels(H, ax, order, pos)
+        # --- DRAW NODE LABELS
+        #   Draws the labels (user names) in the pattern defined in layout. 
+        texts = self.__drawLabels(H, ax, order, pos)
 
-        # PLOT SETTINGS
-        # Set parameters for the plot.
+        # ----- PLOT STUFF -----
+        # --- INITIAL SETTINGS
+        box = ax.get_position()
+        xlim = ylim * (box.width * figsize[0]) / (box.height * figsize[1])
         ax.set_xlim(-xlim, xlim)
         ax.set_ylim(-ylim, ylim)
         ax.set_aspect("equal")
         ax.axis("off")
-        fig.subplots_adjust(top=0.92, bottom=0.03, left=0.03, right=0.97)
 
-        ## TITLE
-        # Print the title along with an automatic label that specifies if we are showing bloom levels or not.
+        # --- AUTOFIT
+        self.__autoFit(ax, pos, size, texts, ylim, padding)
+
+        # --- TITLE
+        #   Print the title along with an automatic label that specifies if we are showing bloom levels or not.
         self.n_users = H.number_of_nodes()
         self.n_links = H.number_of_edges()
-        ttl = self.getTitle(titlepars) if title is None else title
+        ttl,sub = self.getTitle(titlepars)
+        ttl = ttl if title is None else title
         bloom_label = {"none": "", "one": f"\nBloom level: {self.bloom_level}", "all": "\nall Bloom levels"}[self.mode]
-        fig.suptitle(f"{ttl}{bloom_label}", fontsize=14, y=0.97)
+    
+        box = ax.get_position()
+        cx = 0.5
+        renderer = getattr(fig.canvas, "get_renderer", fig._get_renderer)()
 
-        ## LEGENDS
-        # Draw all of the necessary legends. 
-        # This includes Node sizes, arrow widths, and bloom level representation (if applicable)
-        self.__drawLegends(ax)
+        subtitle = fig.text(cx, box.y1 + 0.0075, f"{sub}{bloom_label}", ha="center", va="bottom", fontsize=subtitleFontSize)
+        sub_top = subtitle.get_window_extent(renderer).y1 / fig.bbox.height
+        fig.suptitle(ttl, fontsize=titleFontSize, fontweight="bold", x=cx, y=sub_top + 0.0075, va="bottom")
+
+        # --- LEGENDS
+        #   Draw all of the necessary legends, stacked in the column to the right of the graph. 
+        #   This includes Node sizes, arrow widths, and bloom level representation (if applicable)
+        self.__drawLegends(lax)
 
         saveDir = os.path.dirname(os.path.abspath(path))
         if not os.path.exists(saveDir):

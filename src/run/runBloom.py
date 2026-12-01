@@ -1,16 +1,14 @@
-import src.main.bloom as bloom
-import pandas as pd
+import main.bloom as bloom
 
-fileName = "test2"
-outAppend = ""
+fileName = "python_10k"
 
 bl = bloom.BloomTaxonomy(
     stem="fast"
     )
 df = bl.labelQuestions(
     q_path=f"data/raw/{fileName}_Q.csv",
-    out_path=f"data/bloom/{fileName}{outAppend}_Q.csv", 
-    stats_path=f"outputs/bloom_stats/{fileName}{outAppend}.csv",
+    out_path=f"data/bloom/{fileName}_Q.csv", 
+    stats_path=f"outputs/bloom_stats/{fileName}.csv",
     keepText=True, 
     chunkSize=50_000
     )

@@ -1,9 +1,8 @@
 Readme · MD
-# Stack Exchange QA
- 
- 
+# Stack Exchange QA 
+
 ## Project layout
- 
+
 ```bash
 Project/
 ├─ src/
@@ -12,10 +11,13 @@ Project/
 │  │  ├─ bloom.py               # performs bloom taxonomy on an input file.
 │  │  ├─ text.py                # handles the cleaning and stemming of text
 │  │  ├─ basicGraph.py          # handles the creation of directed graphs to visualise the data
-│  │  ├─ userNode.py            # the nodes utilised in the graphs.
-│  ├─ run/                  # entry points (runBloom, runGraph, runStackExchangeData)
+│  │  ├─ metricsGraph.py        # creates a graph to visualise the metrics data (in/out centrality, authority, hub, etc.)
+│  │  ├─ bloomGraph.py          # creates a pie and line chart to visualise trends of bloom level distribution
+│  │  ├─ userNode.py            # the node class utilised in the basic graph
+│  ├─ run/                  # entry points for the main classes
 │  └─ tests/                # test cases for code       
-├─ data/                    # input/output data (CSV files)
+├─ data/                    # input/output data for the stack overflow questions / answers (CSV files)
+├─ outputs/                 # where the outputs (stats, metrics, graph pngs) get saved
 ├─ pyproject.toml
 ├─ bloom.json               # json file containing weights and verbs for bloom taxonomy
 ```

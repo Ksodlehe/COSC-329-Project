@@ -1,8 +1,10 @@
 # .gitignore
 .env
 .venv/
-**/*.egg-info/*
 temp/*
 **/__pycache__/*
-data/raw/*
-data/bloom/*
+
+# Exclude large datasets
+data/*/python_10k*.csv
+data/*/python_100k*.csv
+data/*/python_1m*.csv
