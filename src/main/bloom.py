@@ -1,5 +1,6 @@
 import os
 import re
+from tkinter.font import names
 import pandas as pd
 import json
 from main.text import Clean as cl 
@@ -111,8 +112,9 @@ class BloomTaxonomy:
     def labelQuestions(self, q_path="csv/questions.csv", out_path="csv/bloom_questions.csv", chunkSize=50_000, keepText=False, stats_path="bloom_data.csv"):
         self.__makeDir(out_path)    
         names = [level.name for level in self.LEVELS]
-        counts = Counter()
+        counts = Counter()      # running total of questions per level, across every chunk
         total = 0
+        chunk = None
         reader = pd.read_csv(q_path, chunksize=chunkSize, dtype=str, keep_default_na=False)
         for chunk in reader:
             if total == 0 and "title" not in chunk.columns:
@@ -130,15 +132,18 @@ class BloomTaxonomy:
                     print(f"labelled {i} of {len(chunk)}")
 
             chunk["bloom_level"] = levels
+            counts.update(levels)
             chunk.to_csv(out_path, mode="w" if total == 0 else "a", header=(total == 0), index=False)
             
             total += len(chunk)
             print(f"- Total labelled: {total}")
 
-        counts = chunk["bloom_level"].value_counts().reindex([l.name for l in self.LEVELS], fill_value=0)
+        questions = [counts[name] for name in names]    # level order; 0 for levels that never won
+        shares = [round(c / total, 3) if total else 0.0 for c in questions]
 
         self.__makeDir(stats_path)
-        pd.DataFrame({"levels": names,"questions": counts, "share": (counts / len(chunk)).round(3)}).to_csv(stats_path, mode="w", index=False)
+        pd.DataFrame({"levels": names, "questions": questions, "share": shares}).to_csv(stats_path, mode="w", index=False)
+
         print(f"saved {total} rows to {out_path}")
         return chunk
 

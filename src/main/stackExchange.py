@@ -161,6 +161,9 @@ class ParseSE:
     
     def __save(self, questions, answers, page):
         path = f"{self.TEMP_FILE_DIR}/checkpoint_{self.TAG}.pkl"
+
+        os.makedirs(self.TEMP_FILE_DIR, exist_ok=True)
+        
         with open(path + ".tmp", "wb") as f:
             pickle.dump((questions, answers, page), f)
         os.replace(path + ".tmp", path)          # never leaves a half-written file
@@ -170,7 +173,7 @@ class ParseSE:
         answers = []
         page = self.START_PAGE
 
-        path = f"checkpoint_{self.TAG}.pkl"
+        path = f"{self.TEMP_FILE_DIR}/checkpoint_{self.TAG}.pkl"
 
         if os.path.exists(path):
             with open(path, "rb") as f:

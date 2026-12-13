@@ -2,15 +2,15 @@ import main.basicGraph as basicGraph
 
 bloom_levels = [None, "Remembering", "Understanding", "Applying", "Analyzing", "Evaluating", "Creating"]    
 
-fileName = "python_10k"
-numQ = "10_000"
+fileName = "python_1k"
+numQ = "1_000"
 
 users = 25
 links_all = 40
 links_blm = 40
 
 tag = "python"
-
+show = True
 titlepars = [numQ, tag]
 
 def run(bloom, links):
@@ -24,11 +24,8 @@ def run(bloom, links):
     g.run(
         graphpath=f"outputs/images/basic_graph/{fileName}/Default.png" if bloom is None else f"outputs/images/basic_graph/{fileName}/{bloom}.png", 
         metricpath=f"outputs/graph_metrics/{fileName}/Default.csv" if bloom is None else f"outputs/graph_metrics/{fileName}/{bloom}.csv",
-        show=False, 
+        show=show, 
         titlepars=titlepars
     )
     
-run("all", links_all)
-
-for b in bloom_levels:
-    run(b, links_blm)
+run(None, links_all)

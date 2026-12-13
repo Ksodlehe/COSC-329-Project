@@ -1,6 +1,6 @@
 import main.bloom as bloom
 
-fileName = "python_10k"
+fileName = "python_1m"
 
 bl = bloom.BloomTaxonomy(
     stem="fast"
